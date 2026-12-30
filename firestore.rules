@@ -1,0 +1,404 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model — f-surf (Firebase Project: f-surf)
+// ===============================================================
+//
+// Collection: /users/{uid}
+// Document ID: Firebase Auth UID
+// Fields:
+//   - uid: string (required, immutable, must equal request.auth.uid)
+//   - fullName: string (required, 2..100 chars)
+//   - accountType: string (required, immutable, display-only; client create
+//       restricted to ['student', 'lecturer']; stored enum includes
+//       'canteen_staff' and 'admin' for backend-provisioned accounts)
+//   - departmentId: string (optional, 1..64 chars)
+//   - level: string (optional, 1..32 chars)
+//   - phoneNumber: string (optional, 7..20 chars, private PII)
+//   - phoneVerified: bool (optional, immutable by client, must be false on create)
+//   - profileCompleted: bool (required)
+//   - campusVerificationStatus: string (required, immutable by client,
+//       must be 'unverified' on create; enum: 'unverified' | 'pending' |
+//       'verified' | 'rejected')
+//   - accountStatus: string (required, immutable by client, must be 'active'
+//       on create; enum: 'active' | 'suspended' | 'disabled')
+//   - createdAt: timestamp (required, immutable, recent on create)
+//   - updatedAt: timestamp (required, recent on create/update)
+//
+// Collection: /userAccess/{uid}
+// Document ID: Firebase Auth UID (server-managed only)
+// Fields:
+//   - role: 'student' | 'lecturer' | 'canteen_staff' | 'admin'
+//   - canteenIds: list<string>
+//   - disabled: bool
+//   - updatedAt: timestamp
+//   - updatedBy: string
+//
+// Collection: /canteens/{canteenId}
+// Document ID: Canteen ID (server-managed only)
+// Fields:
+//   - name: string
+//   - description: string (optional)
+//   - locationText: string
+//   - openingHours: map (optional)
+//   - status: 'active' | 'temporarily_closed' | 'inactive'
+//   - sortOrder: int
+//   - createdAt: timestamp
+//   - updatedAt: timestamp
+//
+// Collection: /categories/{categoryId}
+// Document ID: Category ID (server-managed only)
+// Fields:
+//   - name: string
+//   - slug: string
+//   - active: bool
+//   - sortOrder: int
+//
+// Collection: /menuItems/{itemId}
+// Document ID: Menu item ID (written via trusted Cloud Functions / Admin SDK)
+// Fields:
+//   - name, normalizedName, description, categoryId, canteenId,
+//     canteenNameSnapshot, priceKobo, currency ('NGN'), imagePath,
+//     thumbnailPath, status ('draft' | 'published' | 'archived'),
+//     availability ('available' | 'sold_out' | 'temporarily_unavailable'),
+//     lastConfirmedAt, createdAt, updatedAt, createdBy, updatedBy,
+//     version, ratingSummary
+//
+// Subcollection: /menuItems/{itemId}/ratings/{uid}
+// Document ID: Voter's Firebase Auth UID (written via submitFoodRating callable)
+// Fields:
+//   - vote: 'up' | 'down'
+//   - createdAt: timestamp
+//   - updatedAt: timestamp
+//
+// Collection: /staffAssignments/{assignmentId}
+// Document ID: Assignment ID (Admin SDK only)
+// Fields:
+//   - uid, canteenId, active, createdAt, createdBy, revokedAt, revokedBy
+//
+// Collection: /listingReports/{reportId}
+// Document ID: Auto-generated report ID
+// Fields:
+//   - itemId: string (required, immutable, 1..128 chars)
+//   - canteenId: string (required, immutable, 1..128 chars)
+//   - reporterUid: string (required, immutable, must equal request.auth.uid)
+//   - reason: string (required, enum: 'wrong_price' | 'not_available' |
+//       'wrong_canteen' | 'inappropriate' | 'safety_concern' | 'other')
+//   - note: string (optional, 0..1000 chars)
+//   - status: string (required, must be 'open' on create; enum: 'open' |
+//       'under_review' | 'resolved' | 'dismissed' | 'escalated')
+//   - createdAt: timestamp (required, immutable, recent on create)
+//   - resolvedAt: timestamp (optional, admin update only)
+//   - resolvedBy: string (optional, 1..128 chars, admin update only)
+//
+// Collection: /auditLogs/{logId}
+// Document ID: Log event ID (append-only via Admin SDK)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isActiveAccount() {
+      return isAuthenticated() && request.auth.token.disabled != true;
+    }
+
+    function isOwner(uid) {
+      return isActiveAccount() && request.auth.uid == uid;
+    }
+
+    // Trusted authority comes strictly from server-issued custom claims,
+    // never from client-supplied profile fields such as accountType.
+    function isAdmin() {
+      return isActiveAccount() && request.auth.token.role == 'admin';
+    }
+
+    function isStaffFor(canteenId) {
+      return isActiveAccount()
+        && request.auth.token.role == 'canteen_staff'
+        && 'canteenIds' in request.auth.token
+        && request.auth.token.canteenIds is list
+        && canteenId is string
+        && canteenId in request.auth.token.canteenIds;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidString(value, minLen, maxLen) {
+      return value is string
+        && value.size() >= minLen
+        && value.size() <= maxLen;
+    }
+
+    function isValidOptionalString(data, field, minLen, maxLen) {
+      return !(field in data)
+        || (data[field] is string
+            && data[field].size() >= minLen
+            && data[field].size() <= maxLen);
+    }
+
+    function isRecent(time) {
+      return time is timestamp
+        && time > request.time - duration.value(5, 'm')
+        && time <= request.time;
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function userAllowedFields() {
+      return [
+        'uid',
+        'fullName',
+        'accountType',
+        'departmentId',
+        'level',
+        'phoneNumber',
+        'phoneVerified',
+        'profileCompleted',
+        'campusVerificationStatus',
+        'accountStatus',
+        'createdAt',
+        'updatedAt'
+      ];
+    }
+
+    function userRequiredFields() {
+      return [
+        'uid',
+        'fullName',
+        'accountType',
+        'profileCompleted',
+        'campusVerificationStatus',
+        'accountStatus',
+        'createdAt',
+        'updatedAt'
+      ];
+    }
+
+    function isValidUserFields(data, uid) {
+      return hasOnlyAllowedFields(userAllowedFields())
+        && hasRequiredFields(userRequiredFields())
+        && data.uid is string
+        && data.uid == uid
+        && isValidString(data.fullName, 2, 100)
+        && data.accountType in ['student', 'lecturer', 'canteen_staff', 'admin']
+        && isValidOptionalString(data, 'departmentId', 1, 64)
+        && isValidOptionalString(data, 'level', 1, 32)
+        && isValidOptionalString(data, 'phoneNumber', 7, 20)
+        && (!('phoneVerified' in data) || data.phoneVerified is bool)
+        && data.profileCompleted is bool
+        && data.campusVerificationStatus in ['unverified', 'pending', 'verified', 'rejected']
+        && data.accountStatus in ['active', 'suspended', 'disabled']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserCreate(data, uid) {
+      return isValidUserFields(data, uid)
+        // Clients cannot self-assign privileged roles or pre-verified statuses.
+        && data.accountType in ['student', 'lecturer']
+        && (!('phoneVerified' in data) || data.phoneVerified == false)
+        && data.campusVerificationStatus == 'unverified'
+        && data.accountStatus == 'active'
+        && isRecent(data.createdAt)
+        && isRecent(data.updatedAt);
+    }
+
+    function isValidUserUpdate(data, existing, uid) {
+      return isValidUserFields(data, uid)
+        && request.resource.data.diff(existing).affectedKeys().hasOnly([
+          'fullName',
+          'departmentId',
+          'level',
+          'phoneNumber',
+          'profileCompleted',
+          'updatedAt'
+        ])
+        && areImmutableFieldsUnchanged([
+          'uid',
+          'accountType',
+          'phoneVerified',
+          'campusVerificationStatus',
+          'accountStatus',
+          'createdAt'
+        ])
+        && data.uid == existing.uid
+        && data.accountType == existing.accountType
+        && data.createdAt == existing.createdAt
+        && isRecent(data.updatedAt);
+    }
+
+    function isValidReportReason(reason) {
+      return reason in [
+        'wrong_price',
+        'not_available',
+        'wrong_canteen',
+        'inappropriate',
+        'safety_concern',
+        'other'
+      ];
+    }
+
+    function isValidListingReportCreate(data) {
+      return hasOnlyAllowedFields([
+          'itemId',
+          'canteenId',
+          'reporterUid',
+          'reason',
+          'note',
+          'status',
+          'createdAt'
+        ])
+        && hasRequiredFields([
+          'itemId',
+          'canteenId',
+          'reporterUid',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && isValidString(data.itemId, 1, 128)
+        && isValidString(data.canteenId, 1, 128)
+        && data.reporterUid is string
+        && data.reporterUid == request.auth.uid
+        && isValidReportReason(data.reason)
+        && isValidOptionalString(data, 'note', 0, 1000)
+        && data.status == 'open'
+        && isRecent(data.createdAt);
+    }
+
+    function isValidListingReportUpdate(data, existing) {
+      return hasOnlyAllowedFields([
+          'itemId',
+          'canteenId',
+          'reporterUid',
+          'reason',
+          'note',
+          'status',
+          'createdAt',
+          'resolvedAt',
+          'resolvedBy'
+        ])
+        && hasRequiredFields([
+          'itemId',
+          'canteenId',
+          'reporterUid',
+          'reason',
+          'status',
+          'createdAt'
+        ])
+        && areImmutableFieldsUnchanged([
+          'itemId',
+          'canteenId',
+          'reporterUid',
+          'createdAt'
+        ])
+        && isValidString(data.itemId, 1, 128)
+        && isValidString(data.canteenId, 1, 128)
+        && data.reporterUid == existing.reporterUid
+        && isValidReportReason(data.reason)
+        && isValidOptionalString(data, 'note', 0, 1000)
+        && data.status in ['open', 'under_review', 'resolved', 'dismissed', 'escalated']
+        && data.createdAt == existing.createdAt
+        && (!('resolvedAt' in data) || data.resolvedAt is timestamp)
+        && isValidOptionalString(data, 'resolvedBy', 1, 128);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    // Private user profiles (owner-only read; no PII leaks)
+    match /users/{uid} {
+      allow read: if isOwner(uid);
+      allow create: if isOwner(uid) && isValidUserCreate(request.resource.data, uid);
+      allow update: if isOwner(uid) && isValidUserUpdate(request.resource.data, resource.data, uid);
+      allow delete: if false;
+    }
+
+    // Server-managed access/role records (Admin SDK writes only)
+    match /userAccess/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Campus canteens (Admin SDK writes only)
+    match /canteens/{canteenId} {
+      allow read: if isActiveAccount() && (
+        resource.data.status == 'active'
+        || isAdmin()
+        || isStaffFor(canteenId)
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Menu categories (Admin SDK writes only)
+    match /categories/{categoryId} {
+      allow read: if isActiveAccount() && (
+        resource.data.active == true
+        || isAdmin()
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Menu items (writes go through trusted callable Cloud Functions)
+    match /menuItems/{itemId} {
+      allow read: if isActiveAccount() && (
+        resource.data.status == 'published'
+        || isAdmin()
+        || isStaffFor(resource.data.canteenId)
+      );
+      allow create, update, delete: if false;
+    }
+
+    // Per-user item ratings (mutations go through submitFoodRating callable)
+    match /menuItems/{itemId}/ratings/{uid} {
+      allow read: if isOwner(uid) || isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Staff canteen assignments (Admin read only, Admin SDK writes only)
+    match /staffAssignments/{assignmentId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Listing moderation reports (active users create; admins moderate)
+    match /listingReports/{reportId} {
+      allow create: if isActiveAccount() && isValidListingReportCreate(request.resource.data);
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() && isValidListingReportUpdate(request.resource.data, resource.data);
+    }
+
+    // Append-only audit logs (Admin read only, Admin SDK writes only)
+    match /auditLogs/{logId} {
+      allow read: if isAdmin();
+      allow create, update, delete: if false;
+    }
+
+    // Default deny all unmatched paths
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
