@@ -1,6 +1,7 @@
 import { ListFilter, Search, Store, UserRound } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { BrandMark } from './BrandMark';
+import { ThemeToggle } from './ThemeToggle';
 
 interface TopBarProps {
   onToggleSearch?: () => void;
@@ -46,6 +47,8 @@ export function TopBar({
               <ListFilter size={18} strokeWidth={2.5} aria-hidden="true" />
             </button>
           ) : null}
+
+          <ThemeToggle />
 
           <Link to="/canteens" className="icon-btn" aria-label="Browse canteens">
             <Store size={18} strokeWidth={2.5} aria-hidden="true" />

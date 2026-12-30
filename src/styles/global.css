@@ -9,8 +9,8 @@ body {
   margin: 0;
   padding: 0;
   min-height: 100%;
-  background-color: var(--color-soft-oat);
-  color: var(--color-noir);
+  background-color: var(--bg-page);
+  color: var(--text-primary);
   font-family: var(--font-body);
   font-size: 16px;
   line-height: 1.5;
@@ -32,7 +32,7 @@ p {
 }
 
 a {
-  color: var(--color-midnight-oil);
+  color: var(--text-primary);
   font-weight: 600;
   text-underline-offset: 3px;
 }
@@ -42,7 +42,7 @@ button:focus-visible,
 input:focus-visible,
 select:focus-visible,
 textarea:focus-visible {
-  outline: 3px solid var(--color-midnight-oil);
+  outline: 3px solid var(--color-acid-lime);
   outline-offset: 2px;
 }
 
@@ -60,8 +60,8 @@ textarea:focus-visible {
 
 /* Neo-brutalist card surface */
 .brutal-card {
-  background-color: var(--color-white);
-  border: var(--border-width-thick) solid var(--color-noir);
+  background-color: var(--bg-surface);
+  border: var(--border-width-thick) solid var(--border-color);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-card);
 }
@@ -111,8 +111,8 @@ textarea:focus-visible {
 }
 
 .btn-secondary {
-  background-color: var(--color-white);
-  color: var(--color-noir);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
 }
 
 .btn-danger {
@@ -135,12 +135,12 @@ textarea:focus-visible {
   font-family: var(--font-heading);
   font-size: 0.9rem;
   font-weight: 700;
-  color: var(--color-noir);
+  color: var(--text-primary);
 }
 
 .field-hint {
   font-size: 0.82rem;
-  color: var(--color-muted-text);
+  color: var(--text-muted);
 }
 
 .field-error {
@@ -159,9 +159,9 @@ textarea:focus-visible {
   padding: 0 var(--space-3);
   font-family: var(--font-body);
   font-size: 1rem;
-  color: var(--color-noir);
-  background-color: var(--color-white);
-  border: var(--border-width) solid var(--color-noir);
+  color: var(--text-primary);
+  background-color: var(--bg-surface);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-sm);
 }
 
@@ -189,7 +189,7 @@ textarea:focus-visible {
 
 .alert-info {
   background-color: var(--color-sage);
-  color: var(--color-noir);
+  color: var(--text-primary);
 }
 
 .alert-success {
@@ -224,7 +224,7 @@ textarea:focus-visible {
 
 .chip-sage {
   background-color: var(--color-sage);
-  color: var(--color-noir);
+  color: var(--text-primary);
 }
 
 .chip-chilli {
@@ -269,9 +269,9 @@ textarea:focus-visible {
 }
 
 .top-bar {
-  background-color: var(--color-midnight-oil);
-  color: var(--color-soft-oat);
-  border-bottom: var(--border-width-thick) solid var(--color-noir);
+  background-color: var(--bg-topbar);
+  color: var(--text-topbar);
+  border-bottom: var(--border-width-thick) solid var(--border-color);
   padding: var(--space-3) var(--space-4);
 }
 
@@ -347,7 +347,7 @@ textarea:focus-visible {
 }
 
 .muted {
-  color: var(--color-muted-text);
+  color: var(--text-muted);
   font-size: 0.92rem;
 }
 

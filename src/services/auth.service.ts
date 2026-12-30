@@ -1,23 +1,17 @@
 import {
-  createUserWithEmailAndPassword,
-  sendPasswordResetEmail,
-  signInWithEmailAndPassword,
+  GoogleAuthProvider,
+  signInWithPopup,
   signOut,
   type UserCredential,
 } from 'firebase/auth';
 import { FirebaseError } from 'firebase/app';
 import { auth } from '../lib/firebase';
 
-export function signInWithEmail(email: string, password: string): Promise<UserCredential> {
-  return signInWithEmailAndPassword(auth, email.trim(), password);
-}
+const googleProvider = new GoogleAuthProvider();
+googleProvider.setCustomParameters({ prompt: 'select_account' });
 
-export function createAccountWithEmail(email: string, password: string): Promise<UserCredential> {
-  return createUserWithEmailAndPassword(auth, email.trim(), password);
-}
-
-export function requestPasswordReset(email: string): Promise<void> {
-  return sendPasswordResetEmail(auth, email.trim());
+export function signInWithGoogle(): Promise<UserCredential> {
+  return signInWithPopup(auth, googleProvider);
 }
 
 export function signOutCurrentUser(): Promise<void> {
@@ -27,24 +21,23 @@ export function signOutCurrentUser(): Promise<void> {
 export function getAuthErrorMessage(error: unknown): string {
   if (error instanceof FirebaseError) {
     switch (error.code) {
-      case 'auth/invalid-credential':
-      case 'auth/wrong-password':
-      case 'auth/user-not-found':
-        return 'Incorrect email or password. Please check your details and try again.';
-      case 'auth/email-already-in-use':
-        return 'An account with this email already exists. Try signing in instead.';
-      case 'auth/weak-password':
-        return 'Please choose a stronger password (at least 8 characters).';
-      case 'auth/invalid-email':
-        return 'Enter a valid email address.';
+      case 'auth/popup-closed-by-user':
+      case 'auth/cancelled-popup-request':
+        return 'Sign-in was cancelled. Tap "Continue with Google" to try again.';
+      case 'auth/popup-blocked':
+        return 'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.';
+      case 'auth/unauthorized-domain':
+        return 'This domain is not authorized for Google Sign-In. Add it in Firebase Console → Authentication → Settings → Authorized domains.';
       case 'auth/too-many-requests':
         return 'Too many attempts. Please wait a moment and try again.';
       case 'auth/network-request-failed':
         return 'Network error. Check your connection and try again.';
       case 'auth/user-disabled':
         return 'This account has been disabled. Contact campus support for help.';
+      case 'auth/operation-not-allowed':
+        return 'Google Sign-In is not enabled for this Firebase project yet.';
       default:
-        return 'Could not complete authentication. Please try again.';
+        return 'Could not complete Google Sign-In. Please try again.';
     }
   }
   return 'Something went wrong. Please try again.';

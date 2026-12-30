@@ -21,7 +21,7 @@ export function ProfileSetupPage() {
   } = useForm<ProfileSetupInput>({
     resolver: zodResolver(profileSetupSchema),
     defaultValues: {
-      fullName: profile?.fullName ?? '',
+      fullName: profile?.fullName ?? user?.displayName ?? '',
       accountType: profile?.accountType === 'lecturer' ? 'lecturer' : 'student',
       departmentId: profile?.departmentId ?? '',
       level: profile?.level ?? '',

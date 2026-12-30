@@ -5,6 +5,7 @@ import { AlertCircle, ArrowLeft, CheckCircle2, LogOut, Save } from 'lucide-react
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/AuthContext';
 import { BrandMark } from '../../components/ui/BrandMark';
+import { ThemeToggle } from '../../components/ui/ThemeToggle';
 import { DEPARTMENT_OPTIONS, STUDENT_LEVEL_OPTIONS } from '../../lib/constants';
 import { profileUpdateSchema, type ProfileUpdateInput } from '../../lib/schemas';
 import { signOutCurrentUser } from '../../services/auth.service';
@@ -145,20 +146,9 @@ export function ProfilePage() {
             </button>
           </form>
 
-          <hr style={{ border: 0, borderTop: '2px solid rgba(20,20,20,0.15)', margin: '4px 0' }} />
+          <hr style={{ border: 0, borderTop: '2px solid rgba(128,128,128,0.28)', margin: '4px 0' }} />
 
-          {(role === 'canteen_staff' || role === 'admin') ? (
-            <div className="form-stack">
-              <Link to="/staff" className="btn btn-dark btn-full">
-                Open staff workspace
-              </Link>
-              {role === 'admin' ? (
-                <Link to="/admin" className="btn btn-secondary btn-full">
-                  Open admin console
-                </Link>
-              ) : null}
-            </div>
-          ) : null}
+          <ThemeToggle compact={false} />
 
           <button type="button" className="btn btn-danger btn-full" onClick={() => void signOutCurrentUser()}>
             <LogOut size={18} strokeWidth={2.5} aria-hidden="true" />

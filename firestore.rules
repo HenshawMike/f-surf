@@ -108,7 +108,7 @@ service cloud.firestore {
     }
 
     function isActiveAccount() {
-      return isAuthenticated() && request.auth.token.disabled != true;
+      return isAuthenticated() && request.auth.token.get('disabled', false) != true;
     }
 
     function isOwner(uid) {
@@ -118,16 +118,15 @@ service cloud.firestore {
     // Trusted authority comes strictly from server-issued custom claims,
     // never from client-supplied profile fields such as accountType.
     function isAdmin() {
-      return isActiveAccount() && request.auth.token.role == 'admin';
+      return isActiveAccount() && request.auth.token.get('role', '') == 'admin';
     }
 
     function isStaffFor(canteenId) {
       return isActiveAccount()
-        && request.auth.token.role == 'canteen_staff'
-        && 'canteenIds' in request.auth.token
-        && request.auth.token.canteenIds is list
+        && request.auth.token.get('role', '') == 'canteen_staff'
+        && request.auth.token.get('canteenIds', []) is list
         && canteenId is string
-        && canteenId in request.auth.token.canteenIds;
+        && canteenId in request.auth.token.get('canteenIds', []);
     }
 
     function hasRequiredFields(fields) {

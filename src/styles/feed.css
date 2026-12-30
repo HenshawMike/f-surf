@@ -12,11 +12,11 @@
   width: var(--touch-target);
   height: var(--touch-target);
   padding: 0;
-  background-color: var(--color-white);
-  color: var(--color-noir);
-  border: var(--border-width) solid var(--color-noir);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-sm);
-  box-shadow: 2px 2px 0 var(--color-noir);
+  box-shadow: 2px 2px 0 var(--shadow-color);
   cursor: pointer;
   text-decoration: none;
   transition: transform 80ms ease, box-shadow 80ms ease;
@@ -24,6 +24,7 @@
 
 .icon-btn:hover:not(:disabled) {
   background-color: var(--color-acid-lime);
+  color: var(--color-noir);
 }
 
 .icon-btn:active:not(:disabled) {
@@ -96,8 +97,8 @@
   justify-content: center;
   gap: var(--space-2);
   padding: var(--space-2);
-  background-color: var(--color-soft-oat);
-  border-left: var(--border-width-thick) solid var(--color-noir);
+  background-color: var(--bg-page);
+  border-left: var(--border-width-thick) solid var(--border-color);
 }
 
 .rail-btn {
@@ -106,17 +107,18 @@
   justify-content: center;
   width: var(--touch-target);
   height: var(--touch-target);
-  background-color: var(--color-white);
-  color: var(--color-noir);
-  border: var(--border-width) solid var(--color-noir);
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border: var(--border-width) solid var(--border-color);
   border-radius: var(--radius-sm);
-  box-shadow: 2px 2px 0 var(--color-noir);
+  box-shadow: 2px 2px 0 var(--shadow-color);
   cursor: pointer;
   transition: transform 80ms ease, box-shadow 80ms ease;
 }
 
 .rail-btn:hover:not(:disabled) {
   background-color: var(--color-acid-lime);
+  color: var(--color-noir);
 }
 
 .rail-btn:active:not(:disabled) {
@@ -152,7 +154,7 @@
 .food-card-title {
   font-size: 1.25rem;
   font-weight: 700;
-  color: var(--color-noir);
+  color: var(--text-primary);
   text-decoration: none;
 }
 
@@ -169,20 +171,24 @@
   color: var(--color-midnight-oil);
 }
 
+:root[data-theme='dark'] .food-card-price {
+  color: var(--color-acid-lime);
+}
+
 .food-meta-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
   font-size: 0.9rem;
-  color: var(--color-muted-text);
+  color: var(--text-muted);
 }
 
 .food-meta-link {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--color-noir);
+  color: var(--text-primary);
   font-weight: 600;
   text-decoration: none;
 }
@@ -246,6 +252,7 @@
 
 .canteen-card:hover {
   background-color: var(--color-acid-lime);
+  color: var(--color-noir);
 }
 
 @media (max-width: 380px) {
